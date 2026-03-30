@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metaphor Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+–ink: #1a1209;
+–paper: #f5f0e8;
+–warm: #e8dfc8;
+–accent: #c94a1a;
+–gold: #b8922a;
+–muted: #7a6e5f;
+–line: rgba(26,18,9,0.12);
+}
+
+body {
+background: var(–paper);
+color: var(–ink);
+font-family: ‘DM Mono’, monospace;
+min-height: 100vh;
+display: flex;
+flex-direction: column;
+align-items: center;
+padding: 60px 24px 80px;
+position: relative;
+overflow-x: hidden;
+}
+
+/* Subtle paper texture lines */
+body::before {
+content: ‘’;
+position: fixed;
+inset: 0;
+background-image: repeating-linear-gradient(
+0deg,
+transparent,
+transparent 27px,
+var(–line) 27px,
+var(–line) 28px
+);
+pointer-events: none;
+opacity: 0.4;
+}
+
+/* Red margin line */
+body::after {
+content: ‘’;
+position: fixed;
+left: 80px;
+top: 0;
+bottom: 0;
+width: 1px;
+background: rgba(201,74,26,0.25);
+pointer-events: none;
+}
+
+header {
+text-align: center;
+margin-bottom: 56px;
+position: relative;
+z-index: 1;
+}
+
+.label {
+font-family: ‘DM Mono’, monospace;
+font-size: 10px;
+font-weight: 500;
+letter-spacing: 0.25em;
+text-transform: uppercase;
+color: var(–accent);
+margin-bottom: 12px;
+display: block;
+}
+
+h1 {
+font-family: ‘Playfair Display’, serif;
+font-size: clamp(42px, 7vw, 72px);
+font-weight: 400;
+line-height: 1.1;
+letter-spacing: -0.02em;
+color: var(–ink);
+}
+
+h1 em {
+font-style: italic;
+color: var(–gold);
+}
+
+.subtitle {
+font-size: 11px;
+color: var(–muted);
+letter-spacing: 0.08em;
+margin-top: 14px;
+}
+
+.input-zone {
+width: 100%;
+max-width: 560px;
+position: relative;
+z-index: 1;
+margin-bottom: 40px;
+}
+
+.input-row {
+display: flex;
+gap: 0;
+border: 1.5px solid var(–ink);
+background: white;
+overflow: hidden;
+}
+
+.input-row input {
+flex: 1;
+padding: 16px 20px;
+font-family: ‘Playfair Display’, serif;
+font-size: 22px;
+font-style: italic;
+border: none;
+outline: none;
+background: transparent;
+color: var(–ink);
+caret-color: var(–accent);
+}
+
+.input-row input::placeholder {
+color: rgba(26,18,9,0.3);
+}
+
+.options-row {
+display: flex;
+gap: 12px;
+margin-top: 12px;
+flex-wrap: wrap;
+align-items: center;
+}
+
+.opt-label {
+font-size: 10px;
+letter-spacing: 0.15em;
+text-transform: uppercase;
+color: var(–muted);
+margin-right: 4px;
+}
+
+.pill {
+padding: 5px 14px;
+font-family: ‘DM Mono’, monospace;
+font-size: 11px;
+letter-spacing: 0.05em;
+border: 1px solid var(–ink);
+background: transparent;
+cursor: pointer;
+color: var(–ink);
+transition: all 0.15s;
+position: relative;
+top: 0;
+}
+
+.pill:hover, .pill.active {
+background: var(–ink);
+color: var(–paper);
+}
+
+.count-select {
+padding: 5px 10px;
+font-family: ‘DM Mono’, monospace;
+font-size: 11px;
+border: 1px solid var(–ink);
+background: transparent;
+color: var(–ink);
+cursor: pointer;
+appearance: none;
+letter-spacing: 0.05em;
+}
+
+.count-select:focus { outline: none; }
+
+button#generate {
+padding: 16px 28px;
+background: var(–ink);
+color: var(–paper);
+border: none;
+font-family: ‘DM Mono’, monospace;
+font-size: 12px;
+letter-spacing: 0.15em;
+text-transform: uppercase;
+cursor: pointer;
+transition: background 0.2s;
+white-space: nowrap;
+flex-shrink: 0;
+}
+
+button#generate:hover { background: var(–accent); }
+button#generate:disabled { background: var(–muted); cursor: not-allowed; }
+
+/* Results */
+.results-area {
+width: 100%;
+max-width: 680px;
+position: relative;
+z-index: 1;
+}
+
+.results-header {
+display: flex;
+justify-content: space-between;
+align-items: baseline;
+margin-bottom: 20px;
+padding-bottom: 8px;
+border-bottom: 1px solid var(–line);
+}
+
+.results-title {
+font-size: 10px;
+letter-spacing: 0.2em;
+text-transform: uppercase;
+color: var(–muted);
+}
+
+.word-chip {
+font-family: ‘Playfair Display’, serif;
+font-style: italic;
+font-size: 13px;
+color: var(–accent);
+}
+
+.metaphor-card {
+padding: 28px 32px;
+background: white;
+border-left: 3px solid var(–gold);
+margin-bottom: 16px;
+position: relative;
+opacity: 0;
+transform: translateY(10px);
+animation: fadeUp 0.4s ease forwards;
+}
+
+@keyframes fadeUp {
+to { opacity: 1; transform: translateY(0); }
+}
+
+.metaphor-number {
+position: absolute;
+top: 16px;
+right: 20px;
+font-size: 10px;
+color: var(–muted);
+letter-spacing: 0.1em;
+}
+
+.metaphor-text {
+font-family: ‘Playfair Display’, serif;
+font-size: 20px;
+line-height: 1.55;
+color: var(–ink);
+margin-bottom: 14px;
+}
+
+.metaphor-text strong {
+color: var(–accent);
+font-weight: 700;
+}
+
+.metaphor-note {
+font-size: 11px;
+color: var(–muted);
+line-height: 1.6;
+letter-spacing: 0.03em;
+border-top: 1px solid var(–line);
+padding-top: 12px;
+}
+
+.copy-btn {
+position: absolute;
+bottom: 16px;
+right: 20px;
+font-size: 10px;
+letter-spacing: 0.1em;
+text-transform: uppercase;
+background: none;
+border: none;
+cursor: pointer;
+color: var(–muted);
+transition: color 0.15s;
+font-family: ‘DM Mono’, monospace;
+}
+
+.copy-btn:hover { color: var(–accent); }
+
+.loading {
+text-align: center;
+padding: 60px 0;
+font-size: 11px;
+letter-spacing: 0.2em;
+text-transform: uppercase;
+color: var(–muted);
+}
+
+.loading span {
+display: inline-block;
+animation: pulse 1.2s ease-in-out infinite;
+}
+.loading span:nth-child(2) { animation-delay: 0.2s; }
+.loading span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes pulse {
+0%, 100% { opacity: 0.3; }
+50% { opacity: 1; }
+}
+
+.empty-state {
+text-align: center;
+padding: 80px 0 40px;
+color: var(–muted);
+}
+
+.empty-state .icon {
+font-size: 32px;
+margin-bottom: 16px;
+opacity: 0.4;
+}
+
+.empty-state p {
+font-size: 11px;
+letter-spacing: 0.12em;
+text-transform: uppercase;
+}
+
+.error-msg {
+background: #fff5f2;
+border-left: 3px solid var(–accent);
+padding: 16px 20px;
+font-size: 12px;
+color: var(–accent);
+letter-spacing: 0.03em;
+}
+</style>
+
+</head>
+<body>
+
+<header>
+  <span class="label">Language Tools</span>
+  <h1>The <em>Metaphor</em><br>Engine</h1>
+  <p class="subtitle">Enter a word or verb — receive language transformed</p>
+</header>
+
+<div class="input-zone">
+  <div class="input-row">
+    <input type="text" id="wordInput" placeholder="e.g. grief, collapse, bloom…" autocomplete="off" />
+    <button id="generate" onclick="generateMetaphors()">Generate →</button>
+  </div>
+  <div class="options-row">
+    <span class="opt-label">Tone —</span>
+    <button class="pill active" data-tone="poetic" onclick="setTone(this)">Poetic</button>
+    <button class="pill" data-tone="visceral" onclick="setTone(this)">Visceral</button>
+    <button class="pill" data-tone="surreal" onclick="setTone(this)">Surreal</button>
+    <button class="pill" data-tone="minimalist" onclick="setTone(this)">Minimal</button>
+    <span style="flex:1"></span>
+    <span class="opt-label">Count —</span>
+    <select class="count-select" id="countSelect">
+      <option value="3">3</option>
+      <option value="5" selected>5</option>
+      <option value="7">7</option>
+    </select>
+  </div>
+</div>
+
+<div class="results-area" id="resultsArea">
+  <div class="empty-state">
+    <div class="icon">✦</div>
+    <p>Awaiting your word</p>
+  </div>
+</div>
+
+<script>
+  let selectedTone = 'poetic';
+
+  function setTone(el) {
+    document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    selectedTone = el.dataset.tone;
+  }
+
+  document.getElementById('wordInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') generateMetaphors();
+  });
+
+  async function generateMetaphors() {
+    const word = document.getElementById('wordInput').value.trim();
+    if (!word) return;
+
+    const count = document.getElementById('countSelect').value;
+    const btn = document.getElementById('generate');
+    const area = document.getElementById('resultsArea');
+
+    btn.disabled = true;
+    btn.textContent = '...';
+
+    area.innerHTML = `<div class="loading"><span>●</span><span>●</span><span>●</span></div>`;
+
+    const toneInstructions = {
+      poetic: 'elegant, lyrical, with classical imagery and resonant beauty',
+      visceral: 'raw, bodily, immediate — metaphors that hit the gut',
+      surreal: 'dreamlike, strange, unexpected juxtapositions and absurdist logic',
+      minimalist: 'spare, precise, stripped of ornament — maximum meaning in few words'
+    };
+
+    const prompt = `Generate exactly ${count} metaphors for the word or verb: "${word}".
+
+Tone: ${toneInstructions[selectedTone]}.
+
+Return ONLY a JSON array. No preamble, no markdown. Format:
+[
+  {
+    "metaphor": "The metaphor sentence — can be a comparison, image, or figurative statement using the word.",
+    "note": "One brief sentence explaining what this metaphor captures or evokes about the word."
+  }
+]
+
+Make each metaphor distinct. Vary the structure (simile, extended metaphor, imagistic, etc). Be genuinely creative.`;
+
+    try {
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          messages: [{ role: "user", content: prompt }]
+        })
+      });
+
+      const data = await response.json();
+      if (data.error) throw new Error(data.error.message || 'API error');
+      const raw = data.content.map(i => i.text || '').join('');
+      // Extract JSON array robustly — grab everything between first [ and last ]
+      const match = raw.match(/\[[\s\S]*\]/);
+      if (!match) throw new Error('Invalid response format');
+      const metaphors = JSON.parse(match[0]);
+
+      area.innerHTML = `
+        <div class="results-header">
+          <span class="results-title">Metaphors generated</span>
+          <span class="word-chip">"${word}"</span>
+        </div>
+      `;
+
+      metaphors.forEach((m, i) => {
+        const card = document.createElement('div');
+        card.className = 'metaphor-card';
+        card.style.animationDelay = `${i * 0.07}s`;
+
+        // Highlight the word in metaphor
+        const highlighted = m.metaphor.replace(
+          new RegExp(`\\b${word}\\b`, 'gi'),
+          match => `<strong>${match}</strong>`
+        );
+
+        card.innerHTML = `
+          <span class="metaphor-number">0${i+1}</span>
+          <p class="metaphor-text">${highlighted}</p>
+          <p class="metaphor-note">${m.note}</p>
+          <button class="copy-btn" onclick="copyText(this, \`${m.metaphor.replace(/`/g, "'")}\`)">Copy</button>
+        `;
+        area.appendChild(card);
+      });
+
+    } catch (err) {
+      area.innerHTML = `<div class="error-msg">Something went wrong. Please try again.</div>`;
+      console.error(err);
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Generate →';
+  }
+
+  async function copyText(btn, text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = 'Copied ✓';
+      setTimeout(() => btn.textContent = 'Copy', 1800);
+    } catch {
+      btn.textContent = 'Failed';
+    }
+  }
+</script>
+
+</body>
+</html>
